@@ -2,7 +2,6 @@
 from flask import Flask, render_template, request
 import sqlite3
 import os
-import joblib
 from datetime import datetime
 
 from utils.url_features import extract_features
@@ -40,26 +39,16 @@ def init_db():
 
 
 # ---------- Load ML Model ----------
+# Temporarily disabled because Windows is blocking
+# the scikit-learn component required by the model.
+
 model = None
 
-if os.path.exists(MODEL_PATH):
-
-    try:
-        model = joblib.load(MODEL_PATH)
-        print("ML Model loaded successfully!")
-
-    except Exception as e:
-        print("Warning: ML Model could not be loaded.")
-        print("Reason:", e)
-        print("Using fallback URL detection.")
-        model = None
-
-else:
-    print("ML Model file not found.")
-    print("Using fallback URL detection.")
+print("ML Model: Temporarily disabled")
+print("Fallback URL detection: Enabled")
 
 
-# ---------- Prediction ----------
+# ---------- URL Prediction ----------
 def predict_url(url):
 
     if not url or not url.strip():
@@ -68,52 +57,42 @@ def predict_url(url):
     try:
         features = [extract_features(url)]
 
-        if model is not None:
+        # Basic fallback detection.
+        # This is NOT a trained AI prediction.
 
-            pred = model.predict(features)[0]
+        suspicious_words = [
+            "login",
+            "verify",
+            "account",
+            "password",
+            "secure",
+            "update",
+            "bank",
+            "free",
+            "confirm"
+        ]
 
-            if hasattr(model, "predict_proba"):
-                prob = model.predict_proba(features)[0][1]
-                score = int(prob * 100)
-            else:
-                score = 70 if pred else 20
+        url_lower = url.lower()
+
+        risk = sum(
+            word in url_lower
+            for word in suspicious_words
+        )
+
+        if len(url) > 60:
+            risk += 1
+
+        if risk >= 2:
+            pred = 1
+            score = min(70 + risk * 5, 95)
+
+        elif risk == 1:
+            pred = 1
+            score = 60
 
         else:
-            # Basic fallback detection.
-            # This is NOT a trained AI prediction.
-            suspicious_words = [
-                "login",
-                "verify",
-                "account",
-                "password",
-                "secure",
-                "update",
-                "bank",
-                "free",
-                "confirm"
-            ]
-
-            url_lower = url.lower()
-
-            risk = sum(
-                word in url_lower
-                for word in suspicious_words
-            )
-
-            if len(url) > 60:
-                risk += 1
-
-            if risk >= 2:
-                pred = 1
-                score = min(70 + risk * 5, 95)
-
-            elif risk == 1:
-                pred = 1
-                score = 60
-
-            else:
-                pred = 0
-                score = 20
+            pred = 0
+            score = 20
 
         result = "Phishing" if pred else "Safe"
 
@@ -290,14 +269,11 @@ if __name__ == "__main__":
     init_db()
 
     print("\n===================================")
-    print("       PHISHSHIELD AI")
+    print("          PHISHSHIELD AI")
     print("===================================")
 
-    if model is not None:
-        print("Machine Learning: Enabled")
-    else:
-        print("Machine Learning: Unavailable")
-        print("Fallback detection: Enabled")
+    print("Machine Learning: Temporarily Disabled")
+    print("Fallback Detection: Enabled")
 
     print("Starting Flask server...")
 
